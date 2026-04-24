@@ -1,0 +1,18 @@
+.env
+phases/phase4/.env
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+data/raw/*
+!data/raw/.gitkeep
+# Phase 2 local vector DB (large); active.json may be regenerated locally
+data/embeddings/chroma_db/
+data/logs/*
+!data/logs/.gitkeep
+data/.phase6_refresh.lock
+.pytest_cache/
+.mypy_cache/
+frontend/node_modules/
+frontend/dist/

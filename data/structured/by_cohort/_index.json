@@ -1,0 +1,30 @@
+{
+  "cohorts": [
+    {
+      "cohort_id": "product-management",
+      "source_url": "https://nextleap.app/course/product-management-course",
+      "file": "product-management.json"
+    },
+    {
+      "cohort_id": "ui-ux-design",
+      "source_url": "https://nextleap.app/course/ui-ux-design-course",
+      "file": "ui-ux-design.json"
+    },
+    {
+      "cohort_id": "data-analyst",
+      "source_url": "https://nextleap.app/course/data-analyst-course",
+      "file": "data-analyst.json"
+    },
+    {
+      "cohort_id": "business-analyst",
+      "source_url": "https://nextleap.app/course/business-analyst-course",
+      "file": "business-analyst.json"
+    },
+    {
+      "cohort_id": "genai-bootcamp",
+      "source_url": "https://nextleap.app/course/generative-ai-course",
+      "file": "genai-bootcamp.json"
+    }
+  ],
+  "generated_at": "2026-04-24T20:56:19.882752+00:00"
+}
