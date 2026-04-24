@@ -96,6 +96,9 @@ The **vector index (Chroma)** and **structured files** live on disk under `data/
 
 ### Vercel (frontend)
 
+**Deployed UI:** `https://rag-chatbot-nextleap-gdhpmcddq-parthkapoor2402s-projects.vercel.app/`  
+(Same link at the top of this README; replace when you promote **Production** or add a custom domain.)
+
 1. Import the Git repository in Vercel.
 2. Use the included **`vercel.json`** (build runs in `frontend/`, output `frontend/dist`).
 3. Add a production environment variable:
@@ -106,7 +109,7 @@ Redeploy the frontend after changing `VITE_API_BASE_URL`.
 
 ### API host (CORS)
 
-Set `NEXTLEAP_CORS_ORIGINS` to your live site origin, e.g. `https://your-app.vercel.app`.  
+Set `NEXTLEAP_CORS_ORIGINS` to your live site origin, e.g. `https://rag-chatbot-nextleap-gdhpmcddq-parthkapoor2402s-projects.vercel.app` (no trailing slash).  
 For many preview URLs, you can add:
 
 `NEXTLEAP_CORS_ORIGIN_REGEX=https://.*\.vercel\.app`
@@ -117,7 +120,7 @@ For many preview URLs, you can add:
 
 ```bash
 export GROQ_API_KEY=...
-export NEXTLEAP_CORS_ORIGINS=https://your-app.vercel.app
+export NEXTLEAP_CORS_ORIGINS=https://rag-chatbot-nextleap-gdhpmcddq-parthkapoor2402s-projects.vercel.app
 uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
 
