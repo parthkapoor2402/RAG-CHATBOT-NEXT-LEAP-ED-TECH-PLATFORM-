@@ -2,6 +2,8 @@
 
 A retrieval-augmented assistant that answers questions about **NextLeap** public course pages (cohorts, hours, instructors, curriculum). Answers are grounded in embedded excerpts from your ingested data and cite source URLs—not in unconstrained model memory.
 
+**Live UI (Vercel):** [Open the deployed app](https://rag-chatbot-nextleap-gdhpmcddq-parthkapoor2402s-projects.vercel.app/) — the chat needs a running API (`VITE_API_BASE_URL` in Vercel + CORS on the server). Preview URLs can change per deploy; assign a **production** or **custom domain** in Vercel when you want a stable link.
+
 ## What is in this repository
 
 | Area | Role |
