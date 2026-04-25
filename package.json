@@ -1,0 +1,8 @@
+{
+  "name": "nextleap-rag",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@vercel/config": "0.2.1"
+  }
+}

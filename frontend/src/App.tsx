@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { getHealth, postChat, type ChatMessage, type Citation, type HealthResponse } from "./api";
+import { ChatMain } from "./components/ChatMain";
+import { ChatSidebar } from "./components/ChatSidebar";
+import { RightPanel } from "./components/RightPanel";
+import { TopNav } from "./components/TopNav";
 
 function formatCatalogTs(iso: string | null | undefined): string | null {
   if (!iso) return null;
@@ -7,10 +11,6 @@ function formatCatalogTs(iso: string | null | undefined): string | null {
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
-import { ChatMain } from "./components/ChatMain";
-import { ChatSidebar } from "./components/ChatSidebar";
-import { RightPanel } from "./components/RightPanel";
-import { TopNav } from "./components/TopNav";
 
 type Row = {
   id: string;
@@ -34,6 +34,7 @@ export default function App() {
   const [sending, setSending] = useState(false);
   const [cohortId, setCohortId] = useState<string>("");
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [healthLoad, setHealthLoad] = useState<"loading" | "ok" | "error">("loading");
   const [notifs, setNotifs] = useState<{ id: string; title: string; body: string; time: string }[]>([]);
   const [lastCites, setLastCites] = useState<Citation[]>([]);
 
@@ -42,10 +43,16 @@ export default function App() {
     const tick = () => {
       getHealth()
         .then((h) => {
-          if (!cancelled) setHealth(h);
+          if (!cancelled) {
+            setHealth(h);
+            setHealthLoad("ok");
+          }
         })
         .catch(() => {
-          if (!cancelled) setHealth(null);
+          if (!cancelled) {
+            setHealth(null);
+            setHealthLoad("error");
+          }
         });
     };
     tick();
@@ -129,17 +136,32 @@ export default function App() {
   })();
 
   const statusLine =
-    health == null
-      ? "Checking backend…"
-      : !health.chroma_index_present
-        ? "Index missing — run Phase 2 or Phase 6 (`python scripts/run_phase6.py`)"
-        : !health.groq_key_present
-          ? "Groq key missing — set GROQ_API_KEY in `.env`"
-          : "Online · answers grounded in course embeddings";
+    healthLoad === "error"
+      ? "API unreachable from this host"
+      : healthLoad === "loading" || health == null
+        ? "Checking backend…"
+        : !health.chroma_index_present
+          ? "Index missing — run Phase 2 or Phase 6 (`python scripts/run_phase6.py`)"
+          : !health.groq_key_present
+            ? "Groq key missing — set GROQ_API_KEY in `.env`"
+            : "Online · answers grounded in course embeddings";
 
   return (
     <div className="flex h-screen min-h-[480px] flex-col bg-navy-950">
       <TopNav />
+      {healthLoad === "error" && (
+        <div className="border-b border-amber-900/60 bg-amber-950/50 px-4 py-2.5 text-xs leading-relaxed text-amber-100/95">
+          <p className="font-medium text-amber-50">The UI cannot reach the FastAPI backend.</p>
+          <p className="mt-1.5 text-amber-200/90">
+            <strong>Vercel:</strong> in Project → Settings → Environment Variables, add{" "}
+            <code className="rounded bg-black/35 px-1 py-0.5 font-mono text-[11px]">NEXTLEAP_API_PROXY_TARGET</code>{" "}
+            (your API base URL, <code className="font-mono">https://…</code>, no trailing slash), enable it for{" "}
+            <strong>Production</strong>, then <strong>Redeploy</strong>. The deploy reads it at build time and proxies{" "}
+            <code className="font-mono">/api/*</code> to your server. Locally, run{" "}
+            <code className="font-mono">npm run dev</code> in <code className="font-mono">frontend/</code> with the API on port 8000.
+          </p>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-800/60 bg-navy-900 px-4 py-2">
         <label className="flex items-center gap-2 text-xs text-slate-400">
           Cohort filter

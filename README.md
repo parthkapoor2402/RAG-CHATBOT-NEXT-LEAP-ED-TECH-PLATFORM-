@@ -2,7 +2,7 @@
 
 A retrieval-augmented assistant that answers questions about **NextLeap** public course pages (cohorts, hours, instructors, curriculum). Answers are grounded in embedded excerpts from your ingested data and cite source URLs—not in unconstrained model memory.
 
-**Live UI (Vercel):** [Open the deployed app](https://rag-chatbot-nextleap-gdhpmcddq-parthkapoor2402s-projects.vercel.app/) — the chat needs a running API (`VITE_API_BASE_URL` in Vercel + CORS on the server). Preview URLs can change per deploy; assign a **production** or **custom domain** in Vercel when you want a stable link.
+**Live UI (Vercel):** [Open the deployed app](https://rag-chatbot-nextleap.vercel.app/) — the browser calls `/api/*` on that host; Vercel must **proxy** those requests to your public FastAPI (see **Deployment** → `NEXTLEAP_API_PROXY_TARGET`).
 
 ## What is in this repository
 
@@ -91,40 +91,36 @@ The **vector index (Chroma)** and **structured files** live on disk under `data/
 
 **Recommended layout:**
 
-1. **Vercel** — host the built `frontend` (see `vercel.json`).
-2. **Your API host** — same repo: run `uvicorn` (or Docker) on a machine or container platform with a **persistent volume** (or bind mount) for `data/embeddings/chroma_db` and the rest of `data/`, with `GROQ_API_KEY` and paths set via environment.
+1. **Vercel** — host the built `frontend` using root **`vercel.mjs`** (installs root + `frontend/` deps, runs the Vite build, optional API proxy).
+2. **Your API host** — same repo: run `uvicorn` (or Docker) on a host with a **persistent volume** for `data/embeddings/chroma_db` and the rest of `data/`, with `GROQ_API_KEY`. The URL of that API must be reachable over **HTTPS** from the internet (Railway, Fly.io, Render, a VM, or a tunnel such as Cloudflare Tunnel / ngrok for testing).
 
-### Vercel (frontend)
+### Vercel (frontend + `/api` proxy)
 
-**Deployed UI:** `https://rag-chatbot-nextleap-gdhpmcddq-parthkapoor2402s-projects.vercel.app/`  
-(Same link at the top of this README; replace when you promote **Production** or add a custom domain.)
+**Production UI:** `https://rag-chatbot-nextleap.vercel.app/`
 
-1. Import the Git repository in Vercel.
-2. Use the included **`vercel.json`** (build runs in `frontend/`, output `frontend/dist`).
-3. Add a production environment variable:
-   - **`VITE_API_BASE_URL`** — full origin of your API, **no trailing slash**, e.g. `https://api.yourdomain.com`  
-     Leave unset locally so `/api` uses the Vite dev proxy.
+1. Import this repository in Vercel (project root = repo root).
+2. Add a **Production** (and Preview if you want) environment variable:
+   - **`NEXTLEAP_API_PROXY_TARGET`** — public origin of your FastAPI server, **no trailing slash**, e.g. `https://your-api.up.railway.app`  
+     At **build** time, `vercel.mjs` emits a rewrite: browser calls `https://rag-chatbot-nextleap.vercel.app/api/health` → Vercel forwards to `https://your-api…/api/health`. Leave this unset only for local dev (Vite proxy).
+3. **Redeploy** after adding or changing that variable.
 
-Redeploy the frontend after changing `VITE_API_BASE_URL`.
+Optional alternative: set **`VITE_API_BASE_URL`** to the same API origin instead (or in addition). `vercel.mjs` also reads it for the proxy rule. The bundled app will then call the API **directly** from the browser; you must allow your Vercel origin in **`NEXTLEAP_CORS_ORIGINS`** on the API.
 
 ### API host (CORS)
 
-Set `NEXTLEAP_CORS_ORIGINS` to your live site origin, e.g. `https://rag-chatbot-nextleap-gdhpmcddq-parthkapoor2402s-projects.vercel.app` (no trailing slash).  
-For many preview URLs, you can add:
+If the browser talks to the API **directly** (`VITE_API_BASE_URL` set, no proxy): set `NEXTLEAP_CORS_ORIGINS` to your UI origin, e.g. `https://rag-chatbot-nextleap.vercel.app` (no trailing slash).
 
-`NEXTLEAP_CORS_ORIGIN_REGEX=https://.*\.vercel\.app`
-
-(You can list production origins explicitly in `NEXTLEAP_CORS_ORIGINS` in addition to the regex.)
+If you only use the **Vercel proxy** (`NEXTLEAP_API_PROXY_TARGET`, no `VITE_API_BASE_URL`): the browser never calls the API origin; CORS on the API for the Vercel site is **not** required for those requests.
 
 ### Production API process (example)
 
 ```bash
 export GROQ_API_KEY=...
-export NEXTLEAP_CORS_ORIGINS=https://rag-chatbot-nextleap-gdhpmcddq-parthkapoor2402s-projects.vercel.app
+export NEXTLEAP_CORS_ORIGINS=https://rag-chatbot-nextleap.vercel.app
 uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
 
-Point `VITE_API_BASE_URL` at that origin.
+Expose that process on a public HTTPS URL and set **`NEXTLEAP_API_PROXY_TARGET`** on Vercel to that URL’s origin.
 
 ## Documentation
 
