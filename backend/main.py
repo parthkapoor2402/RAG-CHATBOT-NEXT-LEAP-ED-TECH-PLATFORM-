@@ -1,17 +1,32 @@
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.requests import Request
+from fastapi.responses import Response
 
 from .courses_catalog import read_courses_catalog_meta
 from .env_load import bootstrap_dotenv, groq_key_configured
+from .observability import (
+    configure_logging,
+    error_response,
+    get_request_id,
+    http_exception_to_response,
+    logger,
+    new_request_id,
+    set_request_id,
+)
 from .schemas import ChatRequest, ChatResponse, CitationOut, HealthResponse
 
 bootstrap_dotenv()
+
+configure_logging()
+log = logger(__name__)
 
 app = FastAPI(title="NextLeap RAG Chat", version="0.1.0")
 
@@ -30,6 +45,47 @@ _cors_kw: dict[str, Any] = {
 if _cors_regex:
     _cors_kw["allow_origin_regex"] = _cors_regex
 app.add_middleware(CORSMiddleware, **_cors_kw)
+
+
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):  # type: ignore[no-untyped-def]
+    rid = request.headers.get("x-request-id") or new_request_id()
+    set_request_id(rid)
+    try:
+        response: Response = await call_next(request)
+    except HTTPException as exc:
+        log.info("HTTP error %s: %s", exc.status_code, exc.detail)
+        response = http_exception_to_response(request, exc)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("Unhandled server error")
+        response = error_response(
+            status_code=500,
+            request_id=get_request_id(),
+            message="Internal server error",
+            error_type="unhandled_exception",
+            exc=exc,
+        )
+    response.headers["x-request-id"] = rid
+    return response
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):  # noqa: ARG001
+    log.info("HTTP error %s: %s", exc.status_code, exc.detail)
+    return http_exception_to_response(request, exc)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):  # noqa: ARG001
+    log.exception("Unhandled server error")
+    # Keep message generic unless NEXTLEAP_DEBUG=1, where `error_response` includes traceback.
+    return error_response(
+        status_code=500,
+        request_id=get_request_id(),
+        message="Internal server error",
+        error_type="unhandled_exception",
+        exc=exc,
+    )
 
 
 def _root() -> Path:
@@ -64,10 +120,14 @@ def chat(req: ChatRequest) -> ChatResponse:
         res = answer_with_rag(req.message, cohort_id=req.cohort_id, history=history)
     except RuntimeError as e:
         if "GROQ_API_KEY" in str(e):
+            log.warning("Groq key missing/misconfigured: %s", str(e))
             raise HTTPException(status_code=503, detail=str(e)) from e
+        log.exception("RuntimeError in RAG pipeline")
         raise
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(status_code=500, detail=f"RAG pipeline error: {e!s}") from e
+        log.exception("Exception in RAG pipeline")
+        # Return a stable message; full details appear in logs, and optionally in JSON when NEXTLEAP_DEBUG=1.
+        raise HTTPException(status_code=500, detail="RAG pipeline error") from e
 
     cites = [
         CitationOut(source_url=c.source_url, cohort_id=c.cohort_id, snippet=c.snippet) for c in res.citations
